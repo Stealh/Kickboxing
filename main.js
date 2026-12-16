@@ -73,7 +73,7 @@ function back(){
 for(let id of Object.keys(labels))$(id).onclick=()=>{
  kind=id
  if(id==='cup'&&!tree){tree=bracket();set('tree',tree)}
- g=duel();g.spar=['train','spar'].includes(id);change('setup')
+ g=duel();g.training=id==='train';g.spar=['train','spar'].includes(id);change('setup')
 }
 function play(){
  if(!engine)return

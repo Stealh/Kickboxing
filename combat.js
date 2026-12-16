@@ -102,8 +102,8 @@ export function pose(f,b,time){
  ankle=add(knee,mul(shin,82))
  }
  let shoulder=offset(chest,i,36,shoulderAngle)
- let hand=add(chest,[lead?56:36,lead?27:34,i*22])
- if(g==='guard'||g==='parry')hand=add(chest,[38+(g==='parry'&&lead?36:0),45,i*16])
+ let hand=add(chest,[lead?65:44,lead?22:30,i*23])
+ if(g==='guard'||g==='parry')hand=add(chest,[47+(g==='parry'&&lead?36:0),43,i*18])
  if(g==='lowGuard')hand=add(chest,[31,-20,i*23])
  if(f.clinch)hand=add(chest,[68,26,i*30])
  if(active&&family==='fake')hand[0]+=t*31
@@ -115,7 +115,7 @@ export function pose(f,b,time){
  }
  if(leg){hand[0]-=k*(active?89:19);hand[2]+=i*k*24}
  let armLine=sub(hand,shoulder);hand=add(shoulder,mul(unit(armLine),clamp(len(armLine),37,111)))
- let elbow=joint(shoulder,hand,55,[-.32,-1,i*(family==='hook'?.96:.31)])
+ let elbow=joint(shoulder,hand,55,[-.23,-1,i*(family==='hook'?.96:.31)])
  if(active&&family==='elbow'){
  elbow=add(shoulder,mul(unit(sub(mix(elbow,[reach-42,296,0],t),shoulder)),55))
  hand=add(elbow,mul(unit(sub(hand,elbow)),55))

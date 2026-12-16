@@ -41,7 +41,7 @@ export function record(stats,tree,kind,result){
 }
 export function practice(kind,drill=0){
  let g=duel()
- g.spar=kind==='spar'||kind==='train';g.practice=g.spar
+ g.training=kind==='train';g.spar=kind==='spar'||kind==='train';g.practice=g.spar
  g.hits=[0,0];g.drill=drill;g.step=0;g.feedback='';g.next=1.5;g.score=0
  if(kind==='train')resetDrill(g)
  return g

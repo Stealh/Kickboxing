@@ -87,9 +87,27 @@ function surface(stocky,lod){
  return mesh
 }
 export function physique(scene,stocky,maps,ao){
+ const vest={value:0}
  let material=new T.MeshStandardMaterial({...maps,vertexColors:true,roughness:.51,side:T.DoubleSide})
  material.onBeforeCompile=shader=>{
  ao(shader)
+ // The singlet follows the same deformation as the underlying torso.
+ shader.uniforms.vest=vest
+ shader.vertexShader='uniform float vest; varying vec3 tailoring;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ tailoring=skinIndex.x<3.5?position:vec3(0.,-80.,0.);
+ if(vest>.5 && skinIndex.x<3.5 && position.y>12. && position.y<105.){
+ float fold=.48*cos(position.z*.58+position.y*.13)+.29*sin(position.y*.7+position.z*.24);
+ transformed.xz*=1.+(.05+.026*fold)*(1.-smoothstep(68.,105.,position.y));
+ }`)
+ shader.fragmentShader='uniform float vest; varying vec3 tailoring;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ vec3 v=tailoring;
+ float hem=mix(112.,92.,exp(-v.z*v.z/165.)*smoothstep(-2.,12.,v.x));
+ float edge=min(hem-v.y,46.-abs(v.z)-19.*smoothstep(64.,100.,v.y));
+ float jersey=vest*smoothstep(-.35,.35,edge)*smoothstep(10.,11.,v.y);
+ float stitch=1.-smoothstep(.85,1.35,abs(edge-1.6));
+ float knit=.92+.05*sin(3.2*v.y)+.025*cos(4.5*v.z);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.214,.007,.012)*knit*(1.-stitch*.55),jersey);
+ roughnessFactor=mix(roughnessFactor,.84,jersey);`)
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
  float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
  outgoingLight+=diffuseColor.rgb*vec3(.35,.115,.065)*edgeLight;
@@ -114,7 +132,8 @@ export function physique(scene,stocky,maps,ao){
  if(i)local.copy(world[parents[i]]).invert().multiply(m);else local.copy(m)
  bones[i].matrixWorldNeedsUpdate=true
  }
- return function update(a,P,Q,col,far){
+ return function update(a,P,Q,col,far,training){
+ vest.value=training?1:0
  skin.geometry=lod[Number(far)];material.color.set(col)
  let pelvis=V(P(a.hip)),top=V(P(a.chest)),head=V(P(a.head)),axis=top.clone().sub(pelvis)
  let up=axis.clone().normalize(),torso=new T.Quaternion().setFromUnitVectors(Y.clone().applyQuaternion(Q()),up)
