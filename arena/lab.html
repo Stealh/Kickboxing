@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script><style>body{margin:0;background:#111;color:white;font:16px Arial}canvas{width:100vw;height:100vh;display:block}div{position:fixed;top:0;padding:10px;background:#0009}button,select{padding:7px}</style>
+<canvas></canvas><div><select></select> <button id="s">Spar</button> <button id="c">Camera</button> <button id="p">Play all</button> <button id="h">Home</button> <span>Loading</span></div>
+<script type="module">
+import {duel,tick,moves} from './combat.js'
+import {renderEngine} from './render.js'
+let el=document.querySelector('select'),log=document.querySelector('span'),canvas=document.querySelector('canvas'),engine=await renderEngine(canvas)
+let g=duel(),play=false,all=false,home=false,i=0,t0=0,n=0,fps=0
+let keys=Object.keys(moves)
+el.innerHTML='<option value="">Stance</option>'+keys.map(k=>'<option>'+k+'</option>').join('')
+function choose(k){let spar=g.spar;g=duel();g.spar=spar;home=false
+if(k){g.fighters[1].p[0]=g.fighters[0].p[0]+moves[k][8]-8;tick(g,[{action:k,grab:true},{}],1/120);g.fighters[0].a.t=g.fighters[0].a.up}}
+el.onchange=()=>{all=false;choose(el.value)}
+document.querySelector('#c').onclick=engine.camera
+document.querySelector('#s').onclick=()=>g.spar=!g.spar
+document.querySelector('#h').onclick=()=>{choose('');home=true;all=false}
+document.querySelector('#p').onclick=()=>{all=!all;i=0;choose('')}
+let start=0,prev=0
+function draw(now){
+ if(all&&now-start>1100){start=now;el.value=keys[i++%17];choose(el.value)}
+ if(all&&g.fighters[0].a)g.fighters[0].a.t=Math.min(g.fighters[0].a.total,(now-start)/1250)
+ let dt=Math.min(.09,(now-prev)/1000);prev=now;g.time+=dt;engine.draw(g,dt,home)
+ if(now-t0>1500){fps=(1000*n/(now-t0)).toFixed(1);t0=now;n=0}
+ n++;log.textContent=canvas.width+' × '+canvas.height+' / '+fps+' fps / triangles '+engine.counts.join(' + ')
+ requestAnimationFrame(draw)
+}requestAnimationFrame(draw)
+</script>
