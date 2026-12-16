@@ -66,13 +66,13 @@ export function pose(f,b,time){
  let leg=a&&kick(m),k=leg?t:0,p=leg||family==='fake'?0:t,axis=a?.aim||f.face,z=side(axis)
  let speed=clamp(len(f.velocity)/150),wave=sin(f.step),breath=sin(time*(4.4+f.fatigue*.04)+f.id)*2.1
  let slip=g==='slip'?46:g==='roll'?-29:0,duck=g==='roll'?49:g==='lowGuard'?18:0
- let hurt=clamp(f.hit*5),spin=(s||0)*(p*.66+k*1.14-w*.24)
- let hip=[k*30+p*12,156+breath-duck*.59+speed*3*cos(f.step*2),slip*.32+sin(time*2)*2]
+ let hurt=clamp(f.hit*5),spin=(s||0)*(p*.66+k*1.14-w*.24),drive=(s||0)*(.23*w+.09*t)
+ let hip=[k*33+p*15-w*6,156+breath-duck*.59+speed*3*cos(f.step*2),slip*.32+sin(time*2)*2]
  let chest=[18+24*p-44*k-30*hurt-w*8,hip[1]+105-duck*.41-12*k-(m?.[6]==='body'?p*26:0),slip]
- let angle=.32-spin,shoulderAngle=.38-spin*1.25
+ let angle=.32-spin-drive,shoulderAngle=.38-spin*1.25+drive*.23
  const place=([x,y,h])=>add(f.p,add(mul(axis,x),add([0,y,0],mul(z,h))))
  const offset=(v,s,r,rot)=>add(v,[-s*r*sin(rot),0,s*r*cos(rot)])
- const head=add(chest,[11-13*hurt,46-6*hurt,slip*.35+sin(time*3)*2])
+ const head=add(chest,[12-13*hurt,42-6*hurt,slip*.35+sin(time*3)*2])
  let limbs=[],reach=gap(f,b),target=m?.[6]==='body'?225:m?.[6]==='legs'?95:303
  let out={hip:place(hip),chest:place(chest),head:place(head),belly:place(mix(hip,chest,.58)),axis,angle,shoulderAngle,limbs}
  for(let i of [-1,1]){
@@ -89,10 +89,20 @@ export function pose(f,b,time){
  }else if(g==='check'&&lead)ankle=[39,84,-26]
  else if(leg){ankle[0]+=(24-ankle[0])*k;ankle[2]*=1-k*.63}
  if(a?.key==='switchKick')ankle[0]+=i*w*71
+ let delta=sub(ankle,thigh)
+ if(leg&&active&&len(delta)>166)ankle=add(thigh,mul(unit(delta),166))
+ if(len(delta)<61)ankle=add(thigh,mul(unit(delta),61))
  let knee=joint(thigh,ankle,82,[1,lift*.8,i*.32])
- if(active&&family==='knee')knee=mix(knee,[Math.min(96,reach-27),209,0],t)
+ if(active&&family==='knee'){
+ let lifted=add(thigh,mul(unit(sub([Math.min(104,reach-20),210,6],thigh)),82))
+ knee=add(thigh,mul(unit(sub(mix(knee,lifted,t),thigh)),82))
+ let shin=unit(mix(unit(sub(ankle,knee)),[-.52,-.85,.06],t))
+ let up=unit(sub(thigh,knee)),d=dot(up,shin)
+ if(d>.74)shin=add(mul(up,.74),mul(unit(sub(shin,mul(up,d))),.6726))
+ ankle=add(knee,mul(shin,82))
+ }
  let shoulder=offset(chest,i,36,shoulderAngle)
- let hand=add(chest,[lead?57:34,lead?14:25,i*25])
+ let hand=add(chest,[lead?56:36,lead?27:34,i*22])
  if(g==='guard'||g==='parry')hand=add(chest,[38+(g==='parry'&&lead?36:0),45,i*16])
  if(g==='lowGuard')hand=add(chest,[31,-20,i*23])
  if(f.clinch)hand=add(chest,[68,26,i*30])
@@ -104,8 +114,12 @@ export function pose(f,b,time){
  if(family==='elbow')hand=add(chest,[34,43,18])
  }
  if(leg){hand[0]-=k*(active?89:19);hand[2]+=i*k*24}
+ let armLine=sub(hand,shoulder);hand=add(shoulder,mul(unit(armLine),clamp(len(armLine),37,111)))
  let elbow=joint(shoulder,hand,55,[-.32,-1,i*(family==='hook'?.96:.31)])
- if(active&&family==='elbow')elbow=mix(elbow,[reach-42,296,0],t)
+ if(active&&family==='elbow'){
+ elbow=add(shoulder,mul(unit(sub(mix(elbow,[reach-42,296,0],t),shoulder)),55))
+ hand=add(elbow,mul(unit(sub(hand,elbow)),55))
+ }
  limbs.push({i,shoulder:place(shoulder),elbow:place(elbow),hand:place(hand),thigh:place(thigh),knee:place(knee),ankle:place(ankle)})
  }
  return out
@@ -124,9 +138,10 @@ function damage(g,f,b,a,point,block){
  }
  b.damage[zone]+=v;b.hp=Math.max(0,b.hp-v*.63);f.score+=v
  b.p=add(b.p,mul(a.aim,v*(a.key==='teep'?5:1.2)))
+ if(g.practice){b.hp=100;b.stun=Math.min(45,b.stun);b.balance=Math.max(26,b.balance);b.damage.head=Math.min(70,b.damage.head)}
  let down=!block&&(b.stun>68||b.balance<5||b.hp===0)
  if(down){b.floor=g.time;b.downs++;b.down=2.6;b.stun=0;b.balance=56;f.score+=15;f.a=null}
- g.events.push({point,block,down,power:v})
+ g.events.push({point,block,down,power:v,attacker:f.id,move:a.key})
  if(b.hp<=0||b.downs>=3||b.damage.head>=108){
  b.floor=g.time;
  b.down=10;g.phase='end';g.result=(f.id?'YOU WIN':'YOU LOSE')+' · KO'
@@ -138,6 +153,7 @@ function collide(g,f,b){
  if(d>m[8]||dot(unit(delta),a.aim)<(kick(m)?.91:.96)||d<139&&family==='round')return
  let limb=pose(f,b,g.time).limbs[m[7]===-1?0:1],victim=pose(b,f,g.time)
  let tip=limb[family==='knee'?'knee':family==='elbow'?'elbow':kick(m)?'ankle':'hand']
+ if(family==='round'||family==='push')tip=add(tip,mul(a.aim,16))
  let base=kick(m)&&family!=='knee'?mix(limb.knee,tip,.45):tip
  let hit=zone==='head'?seg(victim.head,base,tip)<43:zone==='body'?seg(victim.belly,base,tip)<55:
  victim.limbs.some(l=>seg(l.knee,base,tip)<51||seg(tip,l.ankle,l.thigh)<49)
@@ -208,6 +224,7 @@ export function tick(g,inputs,dt){
  plant(a,dt);plant(b,dt)
  let first=(a.a?.t-a.a?.up||0)>(b.a?.t-b.a?.up||0)?a:b
  collide(g,first,first===a?b:a);if(g.phase==='fight')collide(g,first===a?b:a,first)
+ if(g.practice)return
  g.clock=Math.max(0,g.clock-dt)
  if(!g.clock&&g.phase==='fight'){
  for(let f of [a,b])f.points+=f.score===Math.max(a.score,b.score)?10:9
