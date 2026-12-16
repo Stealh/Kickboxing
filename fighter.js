@@ -32,13 +32,14 @@ export function finish(size,gear){
 // Bone rest coordinates are in vertical strips. Each strip has a continuous
 // surface across its bend and a helper at the bend to preserve joint volume.
 function surface(stocky,lod){
- let pos=[],uv=[],indices=[],weights=[],ids=[],colors=[]
+ let pos=[],uv=[],indices=[],weights=[],ids=[],colors=[],edges=[]
  function strip(segments,rows,sample){
  let start=pos.length/3,cols=segments/lod
  for(let j=0;j<=rows/lod;j++)for(let i=0;i<=cols;i++){
  let t=j*lod/rows,a=2*PI*i/cols,[x,y,z,b0,b1,w,shade=1]=sample(t,a)
  pos.push(x,y,z);uv.push(i/cols,t);ids.push(b0,b1,0,0);weights.push(1-w,w,0,0);colors.push(shade,shade,shade)
  let k=start+j*(cols+1)+i
+ if(i===0)edges.push([k,k+cols])
  if(i<cols&&j<rows/lod)indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2)
  }}
  // Pelvis, external obliques, rib cage, pectorals, traps and neck.
@@ -49,8 +50,8 @@ function surface(stocky,lod){
  let chest=bell(y,89,14)*bell(h,.45,.39),absMuscle=0
  for(let r=0;r<4;r++)absMuscle+=bell(y,33+12*r,6.8)*bell(h,.32,.28)
  let oblique=bell(h,.78,.21)*bell(y,54,23),groove=bell(v,0,.065)*bell(y,68,39)
- let back=bell(h,.58,.35)*bell(y,87,23)
- depth+=u>0?5.8*chest+2.7*absMuscle+3*oblique-1.6*groove:3.3*back-2.2*groove
+ let back=bell(h,.58,.35)*bell(y,87,23)+.53*bell(h,.37,.22)*bell(y,61,24)
+ depth+=u>0?6.7*chest+3.1*absMuscle+4.4*oblique-1.9*groove:4.6*back-2.8*groove
  width*=stocky?1.055:.966
  let k=clamp(y/52.5,0,2.99),i=Math.floor(k)
  return [u*depth*(stocky?1.06:1),y,v*width,i,i+1,k-i,1-.13*groove-.15*bell(y,75,3)*Math.max(0,u)]
@@ -72,6 +73,7 @@ function surface(stocky,lod){
  curve([[0,13],[.12,19],[.24,18],[.37,14],[.46,11],[.5,11.7],[.55,10],[.67,12.4],[.73,11.5],[.9,7],[1,6.8]],t)
  let y=t*(2*l+(arm?15:0))-(arm?15:0)
  let contour=arm?2.1*bell(t,.36,.115)*u*u+1.5*bell(t,.14,.08):2.7*bell(t,.24,.14)*Math.max(u,0)+3.4*bell(t,.67,.1)*Math.max(-u,0)
+ if(!arm&&t<.265){width*=.69+.31*clamp((t-.203)/.062);contour*=clamp((t-.22)/.06)}
  let r=(width+contour)*(stocky?1.05:.98)
  let k=clamp((y-l)/13+1,0,2),i=Math.min(1,Math.floor(k)),w=k-i
  return [r*u,y,width*v*(stocky?1.05:.98),base+i,base+i+1,w*w*(3-2*w),1-.1*bell(t,.53,.04)]
@@ -80,10 +82,12 @@ function surface(stocky,lod){
  let mesh=new T.BufferGeometry()
  for(let [key,data,size] of [['position',pos,3],['uv',uv,2],['color',colors,3],['skinWeight',weights,4]])mesh.setAttribute(key,new T.Float32BufferAttribute(data,size))
  mesh.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4));mesh.setIndex(indices);mesh.computeVertexNormals()
+ const normal=mesh.attributes.normal
+ for(let [a,b] of edges){let n=new T.Vector3().fromBufferAttribute(normal,a).add(new T.Vector3().fromBufferAttribute(normal,b)).normalize();normal.setXYZ(a,n.x,n.y,n.z);normal.setXYZ(b,n.x,n.y,n.z)}
  return mesh
 }
 export function physique(scene,stocky,maps,ao){
- let material=new T.MeshStandardMaterial({...maps,vertexColors:true,roughness:.55,side:T.DoubleSide})
+ let material=new T.MeshStandardMaterial({...maps,vertexColors:true,roughness:.51,side:T.DoubleSide})
  material.onBeforeCompile=shader=>{
  ao(shader)
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`

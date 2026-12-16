@@ -63,6 +63,8 @@ export function training(g,input,dt){
  if(g.time>=g.next&&!g.cue){other.action=instruction;g.cue={at:g.time,defended:false}}
  }else{
  input={action:input.action,def:input.def}
+ if(key==='cross'&&input.action===key&&p.a?.key==='jab')g.buffer=key
+ if(g.buffer&&(!p.a||p.a.total-p.a.t<.114)){input.action=g.buffer;g.buffer=null}
  if(input.action&&input.action!==key){g.feedback='Try '+moves[key][0];g.score=Math.max(0,g.score-5);input.action=null}
  }
  let prior=cpu.a
