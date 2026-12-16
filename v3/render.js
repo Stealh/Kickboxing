@@ -31,7 +31,7 @@ export async function renderEngine(canvas){
  const key=new T.DirectionalLight(0xffeddb,2.25);key.position.set(380,940,390);key.castShadow=true
  Object.assign(key.shadow.camera,{left:-825,right:825,top:825,bottom:-825,near:10,far:2400})
  key.shadow.normalBias=1.05;key.shadow.bias=-.0002;scene.add(key)
- const rim=new T.DirectionalLight(0xb3d9ff,2.7);rim.position.set(-210,370,-480);scene.add(rim)
+ const rim=new T.DirectionalLight(0xb3d9ff,2.7);rim.position.set(-240,340,-475);scene.add(rim)
  const fill=new T.HemisphereLight(0xd0e7ff,0xa47766,.67);scene.add(fill)
  let quality=1,angle=0
  function resize(){
@@ -77,23 +77,55 @@ export async function renderEngine(canvas){
  temp.updateMatrix();crowd.setMatrixAt(i*2+j,temp.matrix);crowd.setColorAt(i*2+j,color.set(j?[0x101726,0x263045,0x160f1c][i%3]:0x594238))
  }}
  scene.add(crowd)
- const lamps=new T.InstancedMesh(new T.SphereGeometry(1,10,6),new T.MeshBasicMaterial({color:0xffffff}),96)
+ const lamps=new T.InstancedMesh(new T.SphereGeometry(1,10,6),new T.MeshBasicMaterial({color:0xe4f6ff,fog:false,toneMapped:false}),96)
  for(let i=0;i<96;i++){
  let a=Math.floor(i/6)*PI/8+i%6*.043
- temp.position.set(Math.cos(a)*1150,480,Math.sin(a)*1150);temp.scale.set(18,9,18);temp.updateMatrix();lamps.setMatrixAt(i,temp.matrix)
+ temp.position.set(Math.cos(a)*1150,544,Math.sin(a)*1150);temp.scale.set(18,9,18);temp.updateMatrix();lamps.setMatrixAt(i,temp.matrix)
  }
  scene.add(lamps)
+ const halo=document.createElement('canvas');halo.width=halo.height=128
+ let hc=halo.getContext('2d'),hg=hc.createRadialGradient(64,64,0,64,64,64)
+ hg.addColorStop(0,'#e1f3ffd9');hg.addColorStop(.21,'#96caff69');hg.addColorStop(1,'#5892ff00')
+ hc.fillStyle=hg;hc.fillRect(0,0,128,128)
+ let glow=new T.SpriteMaterial({map:new T.CanvasTexture(halo),blending:T.AdditiveBlending,depthWrite:false,transparent:true,fog:false})
+ for(let i=0;i<16;i++){
+ let a=i*PI/8+.1075,s=new T.Sprite(glow);s.position.set(Math.cos(a)*1140,544,Math.sin(a)*1140);s.scale.set(435,185,1);scene.add(s)
+ }
+ // Distant audience camera flashes.
+ const flash=new T.Points(new T.BufferGeometry().setFromPoints(Array.from({length:500},()=>{
+ let a=Math.random()*PI*2,r=1120+Math.random()*490
+ return new T.Vector3(Math.cos(a)*r,120+Math.random()*226,Math.sin(a)*r)
+ })),new T.PointsMaterial({color:0xc2dcff,size:6,transparent:true,opacity:.76,fog:false}))
+ scene.add(flash)
  const lathe=arr=>new T.LatheGeometry(arr.map(([r,y])=>new T.Vector2(r,y)),20)
  const sphere=new T.SphereGeometry(1,18,14),tube=new T.CylinderGeometry(1,1,2,18)
  const muscle=lathe([[0,-1],[.7,-.88],[1,-.53],[.94,0],[.68,.64],[.58,.9],[0,1]])
  const chest=lathe([[0,-1],[.76,-.98],[.7,-.51],[.92,.1],[1,.52],[.88,.75],[.38,1],[0,1]])
  const shorts=lathe([[0,-1],[1,-1],[.88,.37],[.79,1],[0,1]])
- const batches=new Map(),orig=new T.Vector3(),quat=new T.Quaternion()
+ const batches=new Map(),quat=new T.Quaternion()
+ // Approximate solid-angle ambient occlusion from head, torso, gloves and thighs.
+ const blockers=Array.from({length:12},()=>new T.Vector4())
+ function occlusion(shader){
+ shader.uniforms.blockers={value:blockers}
+ shader.vertexShader='varying float contactAO; uniform vec4 blockers[12];\n'+shader.vertexShader.replace('#include <project_vertex>',`
+ #include <project_vertex>
+ vec3 faceN=normalize(transformedNormal);
+ float occ=0.;
+ for(int i=0;i<12;i++){
+ vec3 delta=(viewMatrix*vec4(blockers[i].xyz,1.)).xyz-mvPosition.xyz;
+ float d2=max(dot(delta,delta),1.);
+ float angular=min(1.,blockers[i].w*blockers[i].w/d2);
+ occ+=max(0.,dot(faceN,delta)*inversesqrt(d2))*angular;
+ }
+ contactAO=max(.46,1.-.38*occ);
+ `)
+ shader.fragmentShader='varying float contactAO;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight*=contactAO;\n#include <opaque_fragment>')
+ }
  function part(geo,p,size,col,q,gloss=.51){
  let id=geo.id+':'+gloss,b=batches.get(id)
  if(!b){
  b=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:gloss,metalness:.015,side:T.DoubleSide}),128)
- b.frustumCulled=false;b.castShadow=true;b.receiveShadow=true;b.count=0;scene.add(b);batches.set(id,b)
+ b.material.onBeforeCompile=occlusion;b.frustumCulled=false;b.castShadow=true;b.receiveShadow=true;b.count=0;scene.add(b);batches.set(id,b)
  }
  temp.position.fromArray(p);temp.scale.fromArray(size);temp.quaternion.copy(q);temp.updateMatrix()
  b.setMatrixAt(b.count,temp.matrix);b.setColorAt(b.count++,color.set(col))
@@ -119,6 +151,7 @@ export async function renderEngine(canvas){
  part(geo,mix(u,t,.5),[r,d.length()/2+e,width],col,quat.setFromUnitVectors(Y,d.normalize()))
  }
  let {hip,head,chest:top}=a
+ ;[head,top,...a.limbs.map(l=>l.hand),...a.limbs.map(l=>mix(l.thigh,l.knee,.4))].forEach((v,j)=>blockers[f.id*6+j].set(...P(v),[24,36,19,19,21,21][j]))
  shadow(f.id*3,f.p,215,146)
  let sag=V(sub(top,hip)).normalize()
  let tq=new T.Quaternion().setFromUnitVectors(Y,sag).multiply(Q(a.shoulderAngle))
@@ -155,12 +188,12 @@ export async function renderEngine(canvas){
  rod(hem,mix(hem,thigh,.13),28.3,gold,tube,0,24.5)
  ball(shoulder,[20,20,20],skin,q,.37)
  rod(shoulder,elbow,17,skin,muscle,13);ball(elbow,[12,12,12],skin)
- rod(elbow,hand,14,skin,muscle,8)
+ rod(elbow,mix(elbow,hand,.62),13,skin,muscle,7)
  let dir=V(sub(P(hand),P(elbow))).normalize()
  let gloveQ=new T.Quaternion().setFromUnitVectors(Y,dir).multiply(q)
- part(gloves[i===-1?0:1],P(hand),[1,1,1],kit,gloveQ,.27)
- rod(mix(elbow,hand,.39),mix(elbow,hand,.52),15.1,ink,tube)
- rod(mix(elbow,hand,.43),mix(elbow,hand,.49),15.4,white,tube)
+ part(gloves[i===-1?0:1],V(P(hand)).addScaledVector(dir,5).toArray(),[1,.9,1],kit,gloveQ,.27)
+ rod(mix(elbow,hand,.25),mix(elbow,hand,.55),15.6,ink,tube)
+ rod(mix(elbow,hand,.34),mix(elbow,hand,.405),15.9,white,tube)
  }
  }
  let spray=[],shake=0
@@ -170,15 +203,16 @@ export async function renderEngine(canvas){
  shake=e.block?.9:3.4
  for(let i=0;i<(e.block?3:16);i++)spray.push({p:V(e.point),v:new T.Vector3(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(216),age:0})
  }
- let radius=820
+ let radius=925
  function draw(g,dt,menu){
  for(let b of batches.values())b.count=0
+ flash.material.opacity=.65+.23*Math.sin(g.time*4);rim.intensity=2.8+.17*Math.sin(g.time*1.5)
  let [a,b]=g.fighters;body(a,b,g.time);body(b,a,g.time)
  for(let b of batches.values()){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
- let center=V(mix(a.p,b.p,.5));center.y=menu?111:150
+ let center=V(mix(a.p,b.p,.5));center.y=menu?165:197
  let axis=unit(sub(b.p,a.p)),theta=menu?.34+.12*Math.sin(g.time*.5):[.18,.74,-.62][angle]
  let dir=add(mul(side(axis),Math.cos(theta)),mul(axis,Math.sin(theta)))
- radius+=(Math.max(menu?897:763,gap(a,b)*1.13+285,1160/camera.aspect)-radius)*clamp(dt*8)
+ radius+=(Math.max(menu?925:868,gap(a,b)*1.13+285,1160/camera.aspect)-radius)*clamp(dt*8)
  camera.position.copy(center).addScaledVector(V(dir),radius)
  camera.position.y+=radius*(angle===2&&!menu?.44:.167)+Math.sin(g.time*194)*shake
  camera.lookAt(center);shake*=Math.exp(-dt*20)

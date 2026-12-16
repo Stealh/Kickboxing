@@ -36,7 +36,7 @@ export function nextRound(g){
  for(let f of g.fighters){
  let fresh=fighter(f.id)
  for(let k of ['p','face','velocity','lock','stun','combo','guard','chain','score','hit','down'])f[k]=fresh[k]
- f.a=null;f.balance=100;f.fatigue*=.78;f.energy=Math.min(100-f.fatigue,f.energy+42);f.breath*=.45
+ f.feet=null;f.a=null;f.balance=100;f.fatigue*=.78;f.energy=Math.min(100-f.fatigue,f.energy+42);f.breath*=.45
  f.hp=Math.min(100,f.hp+6);f.swelling=clamp(f.swelling+f.cuts*.08)
  }
  g.round++;g.clock=90;g.phase='fight';g.result=''
@@ -77,7 +77,11 @@ export function pose(f,b,time){
  let out={hip:place(hip),chest:place(chest),head:place(head),belly:place(mix(hip,chest,.58)),axis,angle,shoulderAngle,limbs}
  for(let i of [-1,1]){
  let lead=i<0,active=i===s,ext=active?p:0,lift=active?k:0
- let thigh=offset(hip,i,18,angle),ankle=[-i*49-i*wave*speed*19,11+Math.max(0,i*cos(f.step))*speed*14,i*32]
+ let thigh=offset(hip,i,18,angle),ankle=[-i*49,11,i*32]
+ if(f.feet&&!leg&&!f.down){
+ let rel=sub(f.feet[i===-1?0:1].p,f.p)
+ ankle=[dot(rel,axis),rel[1],dot(rel,z)]
+ }
  if(active&&leg){
  let arc=family==='round'?sin(t*PI)*64:0
  let dest=family==='knee'?[12,116,22]:[Math.min(m[8]-51,reach-(family==='sweep'?51:54)),family==='sweep'?29:target,0]
@@ -146,6 +150,23 @@ function collide(g,f,b){
  if(guarded&&zone==='legs'){f.balance-=12;f.damage.legs+=4}
  damage(g,f,b,a,tip,guarded)
 }
+// Plant one foot until the opposite foot finishes its step.
+function plant(f,dt){
+ let target=[-1,1].map(s=>add(f.p,add(mul(f.face,-49*s),add(mul(side(f.face),32*s),[0,11,0]))))
+ f.feet??=target.map(p=>({p,t:0}))
+ let active=f.feet.findIndex(foot=>foot.t>0)
+ if(active===-1){
+ let error=target.map((p,i)=>len(sub(p,f.feet[i].p)))
+ active=error[0]>error[1]?0:1
+ if(error[active]<(len(f.velocity)>18?22:7))return
+ f.feet[active].from=f.feet[active].p
+ }
+ let foot=f.feet[active]
+ foot.t=clamp(foot.t+dt/.123)
+ foot.p=mix(foot.from,target[active],foot.t*foot.t*(3-2*foot.t))
+ foot.p[1]+=sin(foot.t*PI)*11
+ if(foot.t>=1)foot.t=0
+}
 function move(f,b,input,dt){
  for(let k of ['lock','hit','chain','wait','breath','down'])f[k]=Math.max(0,f[k]-dt)
  if(!f.chain)f.combo=0
@@ -164,8 +185,8 @@ function move(f,b,input,dt){
  let speed=(f.lock||f.down?0:f.a?.13:f.clinch?.32:f.guard?.62:1)*(1-clamp(f.damage.legs/145,0,.6))*(.62+f.energy*.0038)
  let target=mul(add(mul(f.face,drive),mul(side(f.face),orbit)),speed*178/Math.max(1,Math.hypot(drive,orbit)))
  f.velocity=mix(f.velocity,target,Math.min(1,dt*19));f.p=add(f.p,mul(f.velocity,dt));f.step+=len(f.velocity)*dt*.046
- let effort=len(f.velocity)*.023+(f.guard?5:0)+(f.clinch?8:0)
- let recover=f.a||f.wait||effort>4?0:(f.breath?5:16)*(1-clamp(f.damage.body/170,0,.6))
+ let effort=len(f.velocity)*.026+(f.guard?5:0)+(f.clinch?8:0)
+ let recover=f.a||f.wait||effort>.3?0:(f.breath?5:16)*(1-clamp(f.damage.body/170,0,.6))
  f.energy=clamp(f.energy+(recover-effort)*dt,0,100-f.fatigue)
  f.balance=clamp(f.balance+dt*(f.a?0:len(f.velocity)>100?5:18),0,100)
  f.stun=Math.max(0,f.stun-dt*(f.hit?0:7))
@@ -184,6 +205,7 @@ export function tick(g,inputs,dt){
  a.p=sub(a.p,mul(n,push));b.p=add(b.p,mul(n,push))
  for(let f of [a,b])for(let j of [0,2])f.p[j]=clamp(f.p[j],-459,459)
  }
+ plant(a,dt);plant(b,dt)
  let first=(a.a?.t-a.a?.up||0)>(b.a?.t-b.a?.up||0)?a:b
  collide(g,first,first===a?b:a);if(g.phase==='fight')collide(g,first===a?b:a,first)
  g.clock=Math.max(0,g.clock-dt)

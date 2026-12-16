@@ -8,6 +8,8 @@ export function resetInput(){held.clear();pending=null;waiting=''}
 export function controls(root,active,pause,camera){
  function save(){try{localStorage.apexMap=JSON.stringify(map)}catch{}draw()}
  function draw(){
+ const name=k=>map[k].replace(/^Key|^Digit/,'').replace('ShiftLeft','L Shift')
+ document.querySelector('#guide').textContent=[['back','advance','Step'],['left','right','Pivot'],['jab','cross','Punch'],['low','mid','high','Kick'],['guard','Guard']].map(arr=>arr.slice(0,-1).map(name).join(' ')+'  '+arr.at(-1)).join('    ·    ')+'    ·    Esc  Menu'
  root.replaceChildren()
  for(let [k,key] of Object.entries(map)){
  let b=document.createElement('button');b.innerHTML=(labels[k]||moves[k][0])+'<kbd>'+(waiting===k?'…':key.replace(/^Key|^Digit/,'').replace('ShiftLeft','L Shift'))+'</kbd>'

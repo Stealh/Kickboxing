@@ -23,7 +23,7 @@ function play(){
  if(window.AudioContext){audio??=new AudioContext();audio.resume()}
  if(mode==='end'){g=duel();ai=opponent()}
  if(mode==='rest'){nextRound(g);ai=opponent()}
- if(mode!=='pause'){count=.9;sound(880,.81,.11);sound(1260,.56,.05)}
+ if(mode!=='pause'){freeze=0;slow=0;count=.9;sound(880,.81,.11);sound(1260,.56,.05)}
  change('play');document.activeElement?.blur()
 }
 function pause(){
@@ -61,6 +61,7 @@ function frame(now){
  let dt=Math.min(.09,(now-last)/1000);last=now
  if(mode==='menu'||mode==='end')g.time+=dt*(slow>0?.34:1)
  slow-=dt;freeze-=dt;count-=dt
+ if(mode==='pause'&&!$('bindings').open)read()
  if(running()&&freeze<=0&&count<=0){
  acc+=dt*(slow>0?.32:1)
  while(acc>=1/120&&running()){
