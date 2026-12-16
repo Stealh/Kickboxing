@@ -14,7 +14,7 @@ function geometry(data,indices,transform){
 function matMap(){
  let canvas=document.createElement('canvas');canvas.width=canvas.height=1024
  let c=canvas.getContext('2d')
- c.fillStyle='#48617a';c.fillRect(0,0,1024,1024)
+ c.fillStyle='#3d5367';c.fillRect(0,0,1024,1024)
  for(let i=0;i<80000;i++){c.fillStyle=i%2?'#ffffff10':'#06132a16';c.fillRect(Math.random()*1024,Math.random()*1024,2,2)}
  c.translate(512,512);c.strokeStyle='#c1cbd2';c.lineWidth=3;c.beginPath();c.arc(0,0,247,0,2*PI);c.stroke()
  c.textAlign='center';c.font='italic 1000 134px Arial';c.fillStyle='#283649';c.fillText('APEX',0,40)
@@ -130,15 +130,29 @@ export async function renderEngine(canvas){
  triangles+=geo.index.count/3
  let id=geo.id+':'+gloss,b=batches.get(id)
  if(!b){
- b=new T.InstancedMesh(geo,new T.MeshStandardMaterial({...(gloss===.72||gloss===.41?gearMaps:{}),roughness:gloss,metalness:.015,side:T.DoubleSide}),128)
+ b=new T.InstancedMesh(geo,new T.MeshStandardMaterial({...(gloss===.72||gloss===.41||gloss===.53?gearMaps:{}),roughness:gloss,metalness:.015,side:T.DoubleSide}),128)
  b.material.onBeforeCompile=shader=>{
  occlusion(shader)
+ if(gloss===.53){
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ vec2 pos=vec2(min(vMapUv.x,1.-vMapUv.x),vMapUv.y);
+ float mark=smoothstep(.02,.027,abs(pos.y-.65));
+ float border=1.-smoothstep(.005,.013,abs(pos.x-.222));
+ float line=1.-smoothstep(.002,.006,abs(abs(pos.y-.5)-.444));
+ float plate=(1.-smoothstep(.057,.063,pos.x))*(1.-smoothstep(.125,.135,abs(pos.y-.65)));
+ float bars=step(.49,fract(pos.y*18.-pos.x*2.))*step(.56,pos.y)*step(pos.y,.74);
+ diffuseColor.rgb*=1.-.91*max(max(border,line),plate*(1.-bars*.9));
+ `)
+ }
  if(gloss===.41){
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  float seam=abs(vMapUv.y-.27);
  float thread=step(.51,fract(vMapUv.x*61.))*(1.-smoothstep(.004,.012,seam));
  float wear=smoothstep(.62,.85,vMapUv.y)*step(.94,texture2D(map,vMapUv).g);
- diffuseColor.rgb+=vec3(.23)*thread+vec3(.054)*wear;
+ vec2 badge=(vMapUv-vec2(.5,.573))*vec2(1.,1.35);
+ float insignia=1.-smoothstep(.125,.139,length(badge));
+ float slash=step(.44,fract(badge.x*15.-badge.y*5.))*step(abs(badge.y),.064)*step(abs(badge.x),.087);
+ diffuseColor.rgb+=vec3(.23)*thread+vec3(.054)*wear+vec3(.78,.69,.52)*insignia*(.045+slash*.84);
  `)
  }
  }
@@ -162,6 +176,26 @@ export async function renderEngine(canvas){
  for(let i=0;i<p.count;i++)uv.push(.5+p.getZ(i)/52,.5+p.getY(i)/85)
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  }
+ // A curved, tapered guard with a rounded crown, inner lining and side piping.
+ function makePad(){
+ const points=[],tex=[],idx=[],rows=22,cols=36
+ for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+ let h=j/rows,a=2*Math.PI*i/cols
+ let r=11.2+4.4*h+1.35*Math.sin(h*Math.PI)
+ let bevel=Math.min(1,Math.sqrt(Math.min(h,1-h)*17))
+ let x=5+r*(.61*Math.cos(a)+.11*Math.cos(2*a))*bevel
+ let z=r*Math.sin(a)*bevel
+ let y=2*h-1+.10*Math.cos(a)*h*h
+ points.push(x,y,z);tex.push(i/cols,h)
+ let k=j*(cols+1)+i
+ if(i<cols&&j<rows)idx.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2)
+ }
+ let geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
+ geo.setIndex(idx);geo.computeVertexNormals();return geo
+ }
+ const padGeo=makePad()
  const band=lathe([[.88,-1],[1,-.94],[1,.94],[.88,1]])
  const crease=shorts.attributes.position
  for(let j=0;j<crease.count;j++){
@@ -171,7 +205,7 @@ export async function renderEngine(canvas){
  }
  function sinFold(a,y){return Math.sin(11*a+y*.94)}
  shorts.computeVertexNormals()
- let spar=false,far=false,gRival=1
+ let training=false,spar=false,far=false,gRival=1
  function body(f,o,time){
  let a=pose(f,o,time),skin=f.id?0xc7835b:([0xa46043,0xa46043,0x84472d,0xc4835c,0x75412b,0xb37449,0x78442f,0x875037][gRival]||0xa46043),kit=spar?0x840e1f:f.id?0x10141b:0xae1320,hair=0x21181a
  let base=new T.Quaternion().setFromAxisAngle(Y,Math.atan2(-a.axis[2],a.axis[0]))
@@ -188,10 +222,11 @@ export async function renderEngine(canvas){
  let {hip,head,chest:top}=a
  ;[head,top,...a.limbs.map(l=>l.hand),...a.limbs.map(l=>mix(l.thigh,l.knee,.4))].forEach((v,j)=>blockers[f.id*6+j].set(...P(v),[19,30,18,18,16,16][j]))
  shadow(f.id*3,f.p,215,146)
- athletes[f.id](a,P,Q,skin,far)
+ athletes[f.id](a,P,Q,skin,far,training)
  let stripe=spar?white:f.id?0xe7d9be:ink
  part(shorts,P(at(hip,0,-2,0)),[32,20,43],kit,Q(a.angle),.72)
- for(let j=0;j<6;j++)part(band,P(at(hip,0,8+j*2.45,0)),[31+j*.06,1.6,39+j*.1],stripe,Q(a.angle),.72)
+ part(tube,P(at(hip,0,13,0)),[28,7.8,35],stripe,Q(a.angle),.72)
+ for(let j=0;j<6;j++)part(band,P(at(hip,0,7+j*2.45,0)),[29-j*.25,1.6,37-j*.26],stripe,Q(a.angle),.72)
  let H=(x,y,z)=>at(head,x,y,z)
  // Brow, nose, eyelids, lips and ears sit on a contoured head mesh.
  if(f.id||[2,3,6,7].includes(gRival)) {
@@ -214,7 +249,7 @@ export async function renderEngine(canvas){
  if(f.cuts>.06)rod(H(14,6,s*11),H(14,6-f.cuts*10,s*12),.86,0x781716)
  }
  if(spar){
- let pad=f.id?0x114390:0xeeeef1
+ let pad=f.id&&!training?0x114390:0xf0f0eb
  ball(H(-12,2,0),[13,22,19],pad)
  part(band,P(H(0,12,0)),[23,6,20],pad,q,.42)
  for(let s of [-1,1]){
@@ -236,13 +271,17 @@ export async function renderEngine(canvas){
  shadow(f.id*3+(i===1?1:2),ankle,ankle[1]<27?79:0,49)
  rod(mix(knee,ankle,.68),ankle,10,ink)
  for(let j of [.22,.63])rod(mix(knee,ankle,j),mix(knee,ankle,j+.11),j<.5?15.6:13.9,ink)
- let guard=mix(knee,ankle,.43)
- rod(at(ankle,6,2,0),at(knee,6,-4,0),14,white,band,1,14.4)
- rod(at(guard,19,6,0),at(guard,19,-7,0),2.6,ink)
+ let shin=V(sub(P(knee),P(ankle))),length=shin.length(),sy=shin.normalize()
+ let sz=V(side(a.axis)).applyQuaternion(fall),sx=sy.clone().cross(sz).normalize()
+ if(sx.dot(V(a.axis))<0)sx.negate()
+ sz=sx.clone().cross(sy).normalize()
+ let shinq=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(sx,sy,sz))
+ let mount=V(P(mix(ankle,knee,.49))).addScaledVector(sx,6)
+ part(padGeo,mount.toArray(),[1,length*.49,1],white,shinq,.53)
  ball(at(ankle,18,-.4,0),[19,6,9.5],white,footQ)
  let dir=V(sub(P(hand),P(elbow))).normalize()
  let gloveQ=new T.Quaternion().setFromUnitVectors(Y,dir).multiply(q)
- part(gloves[i===-1?0:1],V(P(hand)).addScaledVector(dir,4).toArray(),[.89,.81,.88],f.id?0x171b22:0x401820,gloveQ,.41)
+ part(gloves[i===-1?0:1],V(P(hand)).addScaledVector(dir,4).toArray(),[.89,.81,.88],training?0x141519:f.id?0x171b22:0x401820,gloveQ,.41)
  for(let j=0;j<4;j++)rod(mix(elbow,hand,.23+j*.055),mix(elbow,hand,.29+j*.055),12.4+j*.22,white,band)
  rod(mix(elbow,hand,.46),mix(elbow,hand,.62),13.8,ink)
  rod(mix(elbow,hand,.49),mix(elbow,hand,.51),14,white)
@@ -257,7 +296,7 @@ export async function renderEngine(canvas){
  }
  let radius=925
  function draw(g,dt,menu){
- gRival=g.rival||1;spar=g.spar||false;far=quality===0||radius>1210
+ training=!!g.training;gRival=g.rival||1;spar=g.spar||false;far=quality===0||radius>1210
  for(let b of batches.values())b.count=0
  flash.material.opacity=.65+.23*Math.sin(g.time*4);rim.intensity=2.8+.17*Math.sin(g.time*1.5)
  let [a,b]=g.fighters;triangles=0;body(a,b,g.time);counts[0]=triangles+(far?9184:36736);triangles=0;body(b,a,g.time);counts[1]=triangles+(far?9184:36736)
