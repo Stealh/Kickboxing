@@ -19,7 +19,7 @@ export function opponent(){
  let defense=threat?.m[6]==='legs'?'check':threat?.m[6]==='body'?'lowGuard':r()<.32?'slip':r()<.22?'parry':'guard'
  let plan=(held,action)=>{intent=held;return {...held,action}}
  if(f.a&&f.a.t<f.a.total-.115)return plan({})
- if(tired){queue=[];return plan({forward:-1,side:r()-.5,def:f.energy>14&&r()<.5?cover:''})}
+ if(tired){queue=[];if(f.energy<15||d>233||r()<.5)return plan({});return plan({forward:-.85,side:r()-.5,def:f.energy>18&&r()<.4?cover:''})}
  if(threat&&!opening&&d<threat.m[8]+14&&!wrong&&r()<.87){
  trap=g.time+.65;queue=[];return plan({def:defense,forward:r()<.21?-1:0})
  }
