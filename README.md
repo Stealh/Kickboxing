@@ -1,18 +1,24 @@
 # Apex Kickboxing
 
-A single-player, side-view kickboxing game built with Canvas and Web Audio. You fight as Reyes in red against Costa in blue.
+[Play Apex Kickboxing in your browser](https://stealh.github.io/Kickboxing/)
 
-[Download the game](https://github.com/Stealh/Kickboxing/archive/refs/heads/main.zip), extract the ZIP, and open **index.html** in a modern browser. No installation or server needed. On a phone, use landscape orientation and hold the on-screen buttons.
+A single-player 3D kickboxing game built with WebGL and Web Audio. You fight as Reyes in red against Costa in blue.
+
+For offline play, [download the game](https://github.com/Stealh/Kickboxing/archive/refs/heads/main.zip), extract the ZIP, and open **index.html** in a modern browser. No installation or server needed. On a phone, use landscape orientation and hold the on-screen buttons.
 
 | Input | Action |
 | --- | --- |
-| A / D or arrows | Step left / right |
+| A / D or arrows | Retreat / advance |
+| Q / E | Circle your opponent |
+| C | Cycle ringside, corner and elevated views |
 | Space / S | Hold high guard / low guard |
 | J / K | Jab / cross |
 | U | Body hook |
 | I / O | Low kick / high kick |
 | P or Escape | Pause or resume |
 | Enter | Start, resume, advance or rematch |
+
+The camera follows both fighters. Each attack commits to a direction at startup, so a well-timed sidestep can avoid it. Browsers without WebGL use the original 2D view without circling or camera controls.
 
 ## Winning a bout
 
