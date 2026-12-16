@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Apex • Kickboxing</title>
+<title>Apex • 3D Kickboxing</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#07090e;color:white;font:14px Arial,sans-serif;display:grid;place-items:center;min-height:100dvh;user-select:none}
 main{width:min(1200px,100%,165vh)}header,footer,nav{display:flex;align-items:center;gap:10px}header{padding:10px 2%;height:60px}b{font:italic 1000 25px Arial;letter-spacing:-1px}small{font:bold 10px Arial;letter-spacing:3px;color:#aab4c3;margin-right:auto}
@@ -8,11 +8,11 @@ button,select{font:bold 12px Arial;color:#e3e7ed;background:#171c25;border:1px s
 button:hover,select:hover,.held{background:#374155}section{position:relative}canvas{display:block;width:100%;touch-action:none}
 #action{position:absolute;bottom:6%;left:50%;transform:translateX(-50%) skew(-9deg);background:#f9cd54;color:#101014;border:none;padding:1em 2.7em;font:bold clamp(11px,1.35vw,17px) Arial;letter-spacing:2px;white-space:nowrap;border-radius:3px}
 #action:hover{background:#ffe5a0}footer{justify-content:center;flex-wrap:wrap;padding:14px 0;gap:6px}footer button{padding:8px;color:#cad2de}kbd{color:#f9cd54;margin-right:6px}
-@media(max-width:740px),(max-height:520px){header{height:39px}small{display:none}b{margin-right:auto;font-size:19px}button,select,footer button{font-size:11px;padding:6px}footer{padding:4px 0;gap:3px}main{width:min(100%,148dvh)}}
+@media(max-width:420px){header{gap:3px}header b{font-size:14px}header button,header select{font-size:10px;padding:4px}}@media(max-width:740px),(max-height:520px){header{height:39px}small{display:none}b{margin-right:auto;font-size:19px}button,select,footer button{font-size:11px;padding:6px}footer{padding:4px 0;gap:3px}main{width:min(100%,148dvh)}}
 </style>
 <main><header><b><span style="color:#f9cd54">///</span> APEX</b><small>KICKBOXING</small>
 <select id="level" aria-label="Opponent difficulty"><option>Rookie</option><option selected>Contender</option><option>Pro</option></select>
-<button id="sound">Sound on</button><button id="pause">Pause</button></header>
+<button title="Change camera (C)" id="camera">Ringside</button><button id="sound">Sound on</button><button id="pause">Pause</button></header>
 <section><canvas width="1200" height="675" aria-label="Kickboxing ring. You are in the red corner. Enter to start, Escape to pause."></canvas>
 <button id="action">START FIGHT</button></section>
 <footer></footer></main>
@@ -27,7 +27,7 @@ function grad(x,y,X,Y,...colors){let g=c.createLinearGradient(x,y,X,Y);colors.fo
 function glow(x,y,r,color){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');oval(x,y,r,r,g)}
 function path(d,col){c.fillStyle=col;c.fill(new Path2D(d))}
 function label(t,x,y,size,color='#fff',align='center',style='900'){c.font=style+' '+size+'px Arial';c.fillStyle=color;c.textAlign=align;c.fillText(t,x,y)}
-function arena(){
+function arena(fallback=false){
 rect(0,0,1200,675,grad(0,0,0,500,'#050710','#152237','#080d15','#04060b'))
 for(let i=0;i<1800;i++){
  let x=rand()*1200,y=225+rand()*184;
@@ -43,9 +43,10 @@ for(let s of [-1,1]){
  glow(x,y,74,'#b3dcff77');oval(x,y,17,5,'#fff',-.09)
  }
  for(let i=0;i<120;i++){let x=rand()*600,y=240+rand()*140;glow(x,y,9,'#afdfff88');oval(x,y,1.6,1.5,'white')}
- rect(526,228,40,241,'#090d14');rect(510,245,65,194,grad(510,0,575,0,'#13151e',col,'#121420'));
+
  c.restore()
 }
+if(!fallback)return;
 for(let i=0;i<4;i++){
  let y=274+i*46;
  rect(0,y,1200,10,grad(0,y,0,y+10,'#151921','#a1a5ac','#373d49','#0d0f18'));
@@ -60,8 +61,8 @@ arena();const bg=document.createElement('canvas');bg.width=1200;bg.height=675;bg
 // Startup, recovery, effective range, damage, energy, target height
 const moves={j:[.15,.23,194,5,7,1],k:[.24,.34,211,10,14,1],u:[.26,.32,175,9,11,0],i:[.32,.42,245,11,17,0],o:[.45,.54,235,18,24,1]};
 let red,blue,phase='ready',clock,round,time=0,delay=0,think,flash=0,particles=[],result='',keys=new Set(),audio;
-function fighter(x,d){return {x,d,hp:100,energy:100,guard:-1,stun:0,walk:0,v:0,attack:null,score:0,points:0,hits:0,slow:0}}
-function corners(){red.x=424;blue.x=776;blue.dir=0;for(let f of [red,blue])Object.assign(f,{v:0,guard:-1,attack:null,stun:0,score:0});think=.4;clock=90}
+function fighter(x,d){return {x,d,z:0,lat:0,circle:0,hp:100,energy:100,guard:-1,stun:0,walk:0,v:0,attack:null,score:0,points:0,hits:0,slow:0}}
+function corners(){red.x=424;blue.x=776;blue.dir=0;for(let f of [red,blue])Object.assign(f,{z:0,lat:0,circle:0,v:0,guard:-1,attack:null,stun:0,score:0});think=.4;clock=90}
 function reset(){red=fighter(424,1);blue=fighter(776,-1);round=1;particles=[];corners()}
 reset();
 function tone(hz,len,vol,ring=false){
@@ -71,6 +72,15 @@ function tone(hz,len,vol,ring=false){
  if(!ring)osc.frequency.exponentialRampToValueAtTime(35,now+len);
  gain.gain.setValueAtTime(vol,now);gain.gain.exponentialRampToValueAtTime(.001,now+len);
  osc.connect(gain).connect(audio.destination);osc.start();osc.stop(now+len)
+}
+function smack(blocked){
+ if(!audio||sound.textContent==='Sound off')return;
+ let noise=audio.createBuffer(1,Math.floor(audio.sampleRate*.11),audio.sampleRate);
+ let data=noise.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=(rand()*2-1)*Math.exp(-6*i/data.length);
+ let src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+ src.buffer=noise;filter.frequency.value=blocked?550:2250;gain.gain.value=.46;
+ src.connect(filter).connect(gain).connect(audio.destination);src.start()
 }
 function bell(){for(let hz of [820,1315,2100])tone(hz,1.2,.085,true)}
 function change(p){
@@ -89,10 +99,10 @@ pause.onclick=()=>{if(phase==='fight')change('paused');else if(phase==='paused')
 sound.onclick=()=>sound.textContent=sound.textContent==='Sound on'?'Sound off':'Sound on';
 function strike(f,key){
  if(f.attack||f.stun>0||f.energy<moves[key][4]||phase!=='fight'||delay>0)return;
- f.guard=-1;f.attack={key,t:0,power:.65+.35*f.energy/100};f.energy-=moves[key][4];f.slow=.7
+ f.guard=-1;f.attack={key,aim:mul(axis(),f.d),t:0,power:.65+.35*f.energy/100};f.energy-=moves[key][4];f.slow=.7
 }
 function press(k){keys.add(k);if(moves[k])strike(red,k)}
-for(let [k,name] of Object.entries({a:'Left',d:'Right',' ':'Guard',s:'Low guard',j:'Jab',k:'Cross',u:'Body hook',i:'Low kick',o:'High kick'})){
+for(let [k,name] of Object.entries({a:'Back',d:'Advance',q:'Circle L',e:'Circle R',' ':'Guard',s:'Low guard',j:'Jab',k:'Cross',u:'Body hook',i:'Low kick',o:'High kick'})){
  let b=document.createElement('button');b.innerHTML='<kbd>'+(k===' '?'SPACE':k.toUpperCase())+'</kbd>'+name;
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(k)};
  b.onlostpointercapture=()=>keys.delete(k);$('footer').append(b)
@@ -100,20 +110,20 @@ for(let [k,name] of Object.entries({a:'Left',d:'Right',' ':'Guard',s:'Low guard'
 onkeydown=e=>{
  let k=e.key.toLowerCase();if(e.target===level&&k.startsWith('arrow'))return;
  if(k===' '||k==='enter')e.preventDefault();if(e.repeat)return;
- if(k==='enter'&&!action.hidden)action.click();else if(k==='escape'||k==='p')pause.click();else press(k)
+ if(k==='c')$('#camera').click();else if(k==='enter'&&!action.hidden)action.click();else if(k==='escape'||k==='p')pause.click();else press(k)
 }
 onkeyup=e=>keys.delete(e.key.toLowerCase());
 onblur=()=>{keys.clear();if(phase==='fight')change('paused')};
 function contact(f,b,a){
- let [,,reach,base,,high]=moves[a.key],distance=Math.abs(b.x-f.x);
- if(distance>reach||(distance<134&&a.key==='o')){tone(230,.1,.04);return}
+ let [,,reach,base,,high]=moves[a.key],distance=dist(f,b);let miss=Math.abs((b.x-f.x)*a.aim[2]-(b.z-f.z)*a.aim[0]);
+ if(miss>(a.key==='o'||a.key==='i'?62:33)||distance>reach||(distance<134&&a.key==='o')){tone(230,.1,.04);return}
  let blocked=b.guard===high&&b.energy>3,damage=base*a.power*(blocked?.09:1);
  b.hp=Math.max(0,b.hp-damage);b.energy=Math.max(0,b.energy-(blocked?base*.75:a.key==='u'?16:0));
  f.score+=damage;if(!blocked){f.hits++;b.stun=base*.021;b.attack=null;b.guard=-1;if(a.key==='i')b.slow=2}
- b.x=clamp(b.x+f.d*damage*1.65,95,1105);flash=blocked?.025:.09;
- tone(blocked?100:156,.18,.38);
- for(let i=0;i<(blocked?3:14);i++)particles.push({x:b.x+b.d*40,y:high?235:a.key==='i'?416:307,vx:f.d*rand()*190,vy:-rand()*166,t:.3});
- if(!b.hp){result=(f===red?'YOU WIN':'YOU LOSE')+'   /   KO';change('end');bell()}
+ shift(b,a.aim,damage*1.4);flash=blocked?.025:.09;
+ smack(blocked);tone(blocked?100:156,.18,.38);
+ for(let i=0;i<(blocked?3:14);i++)particles.push({x:b.x-a.aim[0]*35,z:b.z-a.aim[2]*35,y:high?298:a.key==='i'?101:222,vx:a.aim[0]*rand()*175,vy:rand()*146,t:.3});
+ if(!b.hp){f.attack=null;b.fall=time;result=(f===red?'YOU WIN':'YOU LOSE')+'   /   KO';change('end');bell()}
 }
 function ai(dt,gap){
  let l=level.selectedIndex;think-=dt;
@@ -122,7 +132,7 @@ function ai(dt,gap){
  if(red.attack&&red.attack.t>.15-l*.05&&gap<255&&rand()<.31+.21*l){
  blue.guard=moves[red.attack.key][5];blue.dir=0;think=.38;return
  }
- blue.dir=gap>199? -1:gap<151?1:0;
+ blue.circle=drawScene&&rand()<.34?Math.sign(rand()-.5):0;blue.dir=gap>199? -1:gap<151?1:0;
  if(blue.energy<21){blue.dir=1;blue.guard=1;return}
  if(gap<241&&rand()<.47+.13*l){
  let pool=gap>211?'iio':gap<146?'juku':'jjkkio';
@@ -132,21 +142,21 @@ function ai(dt,gap){
 function tick(dt){
  if(phase==='paused')return;
  time+=dt;flash=Math.max(0,flash-dt);
- for(let p of particles){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=550*dt}particles=particles.filter(p=>p.t>0);
+ for(let p of particles){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=550*dt}particles=particles.filter(p=>p.t>0);
  if(phase!=='fight')return;
  if(delay>0){delay-=dt;return}
  clock=Math.max(0,clock-dt);
- ai(dt,blue.x-red.x);
+ ai(dt,dist(red,blue));let n=axis(),side=cross(n,Y);red.circle=drawScene?Number(keys.has('e'))-Number(keys.has('q')):0;
  red.dir=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  red.guard=red.attack||red.stun>0?-1:keys.has('s')?0:keys.has(' ')?1:-1;
  for(let f of [red,blue]){
  f.stun=Math.max(0,f.stun-dt);f.slow-=dt;
  let speed=(f.dir||0)*(f.guard>=0?95:185)*(f.slow>0?.75:1)*(f.attack?.18:1)*(f.stun?0:1);
- f.v+=(speed-f.v)*Math.min(1,dt*17);f.walk+=f.v*dt*.04;
- f.x=clamp(f.x+f.v*dt,95,1105);
+ f.v+=(speed-f.v)*Math.min(1,dt*17);f.lat+=((f.circle||0)*(f.attack||f.stun?0:161)-f.lat)*Math.min(1,dt*15);f.walk+=Math.hypot(f.v,f.lat)*dt*.04;
+ shift(f,n,f.v*dt);shift(f,side,f.lat*dt);
  if(!f.attack)f.energy=Math.min(100,f.energy+dt*(f.guard>=0?6:f.slow>0?8:18))
  }
- if(blue.x-red.x<117){red.x=clamp((red.x+blue.x-117)/2,95,988);blue.x=red.x+117}
+ let overlap=129-dist(red,blue);if(overlap>0){shift(red,n,-overlap/2);shift(blue,n,129-dist(red,blue));shift(red,n,dist(red,blue)-129)}
  for(let f of [red,blue]){
  let a=f.attack;if(!a)continue;let [up,down]=moves[a.key];a.t+=dt;
  if(a.t>=up&&!a.hit){a.hit=true;contact(f,f===red?blue:red,a);if(phase==='end')return}
@@ -227,10 +237,253 @@ function drawFighter(f,other){
  rect(-10,-24,36,16,'#f3eee1');c.translate(8,0);c.scale(f.d,1);label('APEX',0,-12,11,'#121317','center','italic 900');c.restore();
  arm(true);c.restore()
 }
+
+// Ringside renderer. World Y is up. One metre is about 180 units.
+const V=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,n)=>a.map(v=>v*n),
+ dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>mul(a,1/(Math.hypot(...a)||1)),
+ cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u],mix=(a,b,k)=>V(mul(a,1-k),mul(b,k)),
+ Y=[0,1,0],X=[1,0,0],Z=[0,0,1];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const axis=()=>unit([blue.x-red.x,0,blue.z-red.z]);
+function inside(f){f.x=clamp(f.x,122,1078);f.z=clamp(f.z,-478,478)}
+function shift(f,n,k){f.x+=n[0]*k;f.z+=n[2]*k;inside(f)}
+function view3d(){
+ const screen=document.createElement('canvas');
+ screen.width=1440;screen.height=810;
+ const gl=screen.getContext('webgl',{alpha:true,antialias:true});
+ if(!gl)return null;
+ const program=gl.createProgram();
+ function compile(type,src){
+ let sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+ gl.attachShader(program,sh)
+ }
+ compile(gl.VERTEX_SHADER,`
+ attribute vec3 point,normal;
+ uniform mat3 basis,cam;
+ uniform vec3 center,eye,scale;
+ varying vec3 N,P;
+ void main(){
+ P=center+basis*(point*scale);
+ N=basis*(normal/scale);
+ vec3 q=cam*(P-eye);
+ gl_Position=vec4(q.x*1.6,q.y*2.84444,-q.z*1.01-20.1,-q.z);
+ }`);
+ compile(gl.FRAGMENT_SHADER,`
+ precision highp float;
+ varying vec3 N,P;
+ uniform vec3 eye,color,A,B;
+ uniform vec4 feetA,feetB;
+ uniform float shine;
+ uniform sampler2D canvasMap;
+ float foot(vec2 v){return .51*exp(-dot(v,v)/555.);}
+ float shadow(vec2 v){return .27*exp(-dot(v,v)/9200.)+.4*exp(-dot(v,v)/2200.);}
+ void main(){
+ vec3 n=normalize(N),v=normalize(eye-P);
+ vec3 l=normalize(vec3(.36,.86,.48));
+ float diff=max(0.,dot(n,l));
+ float rim=pow(1.-abs(clamp(dot(n,v),-1.,1.)),2.);
+ float gloss=pow(max(0.,dot(n,normalize(l+v))),28.);
+ vec3 rgb=color*(.40+.71*diff+.12*n.y)+vec3(.95,.91,.85)*gloss*shine;
+ rgb+=rim*(.12+.32*max(0.,n.y))*vec3(.72,.86,1.);
+ rgb+=max(0.,dot(n,normalize(vec3(-.6,.6,-.6))))*vec3(.15,.16,.22);
+ if(shine<0.){
+ vec2 uv=P.xz/1120.+.5;
+ rgb=texture2D(canvasMap,uv).rgb;
+ rgb*=1.08-.38*length(P.xz)/700.-shadow(P.xz-A.xz)-shadow(P.xz-B.xz)-foot(P.xz-feetA.xy)-foot(P.xz-feetA.zw)-foot(P.xz-feetB.xy)-foot(P.xz-feetB.zw);
+ }
+ gl_FragColor=vec4(rgb,1.);
+ }`);
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+ let U={};for(let k of 'basis cam center eye scale color A B feetA feetB shine'.split(' '))U[k]=gl.getUniformLocation(program,k);
+ let pos=gl.getAttribLocation(program,'point'),norm=gl.getAttribLocation(program,'normal');
+ gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(norm);
+ // Surface of revolution from a vertical contour. Slopes give smooth vertex normals.
+ function lathe(profile,sides=20){
+ let data=[],idx=[];
+ for(let i=0;i<profile.length;i++){
+ let [y,r]=profile[i],a=profile[Math.max(i-1,0)],b=profile[Math.min(i+1,profile.length-1)];
+ for(let j=0;j<sides;j++){
+ let q=2*PI*j/sides,x=cos(q),z=sin(q);
+ data.push(x*r,y,z*r,...unit([x*(b[0]-a[0]),a[1]-b[1],z*(b[0]-a[0])]));
+ let k=i*sides+j,h=i*sides+(j+1)%sides;
+ if(i)idx.push(k,h,k-sides,h,h-sides,k-sides)
+ }}
+ let v=gl.createBuffer(),e=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+ return {v,e,n:idx.length}
+ }
+ const ball=lathe(Array.from({length:15},(_,i)=>[-cos(i*PI/14),sin(i*PI/14)])),
+ tube=lathe([[-1,0],[-1,.92],[-.94,1],[.94,1],[1,.92],[1,0]]),
+ muscle=lathe([[-1,0],[-.92,.59],[-.73,.91],[-.42,1],[0,.94],[.56,.68],[.86,.63],[1,0]]),
+ trunk=lathe([[-1,0],[-.99,.74],[-.56,.69],[-.21,.83],[.27,1],[.61,1.04],[.79,.87],[1,.36],[1,0]]),
+ fabric=lathe([[-1,0],[-1,1],[-.83,.98],[-.25,.95],[.42,.89],[.97,.77],[1,0]]),
+ face=lathe([[-1,.18],[-.91,.54],[-.58,.78],[-.17,.97],[.35,1],[.68,.89],[.91,.61],[1,0]]),
+ mat=lathe([[0,0],[0,1]],4);
+ let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ c.save();rect(0,0,1200,675,'#778699');c.scale(1,.5625);
+ for(let i=0;i<70000;i++)rect(rand()*1200,rand()*1200,2,2,'#19284022');
+ c.strokeStyle='#cdd9e255';c.lineWidth=5;c.strokeRect(48,48,1104,1104);
+ c.beginPath();c.arc(600,600,300,0,PI*2);c.stroke();
+ label('APEX',600,644,165,'#354357','center','italic 1000');label('K I C K B O X I N G',600,706,37,'#d7e0e9');
+ for(let i=0;i<4;i++){label('///   APEX   •   FIGHT NIGHT',600,117,39,'#e1e6e9');c.translate(1200,0);c.rotate(PI/2)}
+ c.restore();
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+ for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ let prev,origin=[0,0,0],forward=X,side=Z,up=Y;
+ function model(mesh,p,size,col,x=forward,y=up,z=side,spec=.13){
+ if(prev!==mesh){
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.e);
+ gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(norm,3,gl.FLOAT,false,24,12);prev=mesh
+ }
+ gl.uniformMatrix3fv(U.basis,false,[...x,...y,...z]);gl.uniform3fv(U.center,p);gl.uniform3fv(U.scale,size);
+ gl.uniform3f(U.color,(col>>16)/255,(col>>8&255)/255,(col&255)/255);gl.uniform1f(U.shine,spec);
+ gl.drawElements(gl.TRIANGLES,mesh.n,gl.UNSIGNED_SHORT,0)
+ }
+ function local([x,y,z]){return V(origin,V(mul(forward,x),V(mul(up,y),mul(side,z))))}
+ function ell(p,r,col,spec){model(ball,local(p),r,col,forward,up,side,spec)}
+ function link(a,b,r,col,shape=tube,extra=0,w=r){
+ let u=local(a),v=local(b),d=sub(v,u),y=unit(d),x=unit(cross(y,Math.abs(dot(y,side))>.96?forward:side));
+ model(shape,mix(u,v,.5),[r,Math.hypot(...d)/2+extra,w],col,x,y,cross(x,y))
+ }
+ function joint(a,b,len,bend){
+ let d=sub(b,a),n=unit(d),dir=unit(sub(bend,mul(n,dot(bend,n))));
+ return V(mix(a,b,.5),mul(dir,Math.sqrt(Math.max(0,len*len-dot(d,d)/4))))
+ }
+ const ink=0x101320,white=0xf2eee6,gold=0xf4c562;
+ const world=f=>[f.x-600,0,f.z];
+ function athlete(f,other){
+ let redCorner=f===red,skin=redCorner?0xc47851:0x86472f,dark=redCorner?0x83412b:0x53281e,
+ kit=redCorner?0xd41328:0x124bcb,trim=redCorner?0x800e20:0x092675,hair=0x1c1517;
+ origin=world(f);forward=f.attack?.aim||mul(axis(),f.d);up=Y;side=cross(forward,Y);
+ let a=f.attack,key=a?.key,t=0,wind=0;
+ if(a){let [start,end]=moves[key];let q=a.t/start;
+ t=q<1?clamp((q-.23)/.77)**1.55:cos((a.t-start)/end*PI*.5)**2;
+ wind=q<1?sin(PI*q):0}
+ let kick=key==='i'||key==='o',lift=kick?t:0,hit=kick?0:t,
+ high=Number(f.guard===1),low=Number(f.guard===0),hurt=clamp(f.stun*5),
+ walk=clamp(Math.hypot(f.v,f.lat)/130),stride=sin(f.walk)*walk,
+ breath=sin(time*(5+(100-f.energy)*.018)+f.d)*2.8,
+ h=158+breath-low*15+walk*3*cos(f.walk*2),reach=dist(f,other),
+ hip=[lift*31+hit*10,h,0],torso=[17+hit*(key==='j'?13:25)-lift*47-hurt*38-wind*8,h+103-low*11-lift*13-hurt*8-(key==='u'?22*t:0),0];
+ if(!f.hp){
+ let q=clamp((time-f.fall)*1.6),ang=q*q*1.57;
+ origin=V(origin,V(mul(Y,34*q*q),mul(forward,-25*q)));
+ up=V(mul(Y,cos(ang)),mul(forward,-sin(ang)));forward=cross(up,side)
+ }
+ const H=(x,y,z)=>V(hip,[x,y,z]),T=(x,y,z)=>V(torso,[x,y,z]);
+ let feet=[];
+ for(let s of [-1,1]){
+ let rear=s===1,k=rear?lift:0,base=H(-s*10,0,s*17);
+ let ankle=[-s*(52+stride*16),12+Math.max(0,s*cos(f.walk))*walk*12,s*32+stride*10];
+ if(rear&&kick){
+ ankle=mix(ankle,[clamp(reach-59,60,167),key==='o'?275:93,4],k);
+ ankle[1]+=sin(PI*k)*69+wind*21;ankle[2]+=sin(PI*k)*54
+ }else if(!rear){ankle[0]-=lift*29;ankle[2]+=lift*25;ankle[1]+=low*47}
+ let knee=joint(base,ankle,82,[1,k*.65,s*(.29+k)]);
+ link(base,knee,22,skin,muscle,13);ell(knee,[14.4,15,14],skin);
+ link(knee,ankle,14.4,skin,muscle,8,13.4);
+ link(mix(knee,ankle,.77),V(ankle,[0,-4,0]),10,ink);
+ link(mix(knee,ankle,.81),mix(knee,ankle,.87),10.5,kit);
+ let foot=V(ankle,[15,-4,2*s]);
+ let w=local(foot);feet.push(w[1]>23?2000:w[0],w[2]);
+ ell(foot,[24,7.6,10],skin);ell(V(ankle,[0,-3,0]),[10,9,10],skin);
+ for(let j=0;j<5;j++)ell(V(foot,[19-j*1.3,-2,(j-2)*3.9*s]),[6-j*.45,4.7-j*.42,2.7],skin);
+ let seam=mix(base,knee,.49);
+ link(seam,H(-s*7,16,s*17),28,kit,fabric,0,23);
+ link(seam,mix(seam,base,.12),28.3,gold,tube,0,23.4);
+ link(V(seam,[0,0,s*22]),H(0,15,s*34),3,gold)
+ }
+ gl.uniform4fv(redCorner?U.feetA:U.feetB,feet);
+ link(H(0,-11,0),T(0,21,0),30,skin,trunk,0,41);
+ for(let s of [-1,1]){
+ ell(T(18,-12,18*s),[15,18,21],skin,.19);
+ link(T(0,-7,s*35),T(2,17,s*6),13,skin,ball,6);
+ for(let i=0;i<3;i++){let p=mix(hip,torso,.34+i*.14);ell(V(p,[18+i*1.8,0,s*9]),[6,10,11],skin,.08)}
+ }
+ model(fabric,local(hip),[35,23,43],kit);
+ model(tube,local(H(0,17,0)),[32,10,39],ink);
+ for(let j of [9,24])model(tube,local(H(0,j,0)),[32.4,1.3,39.5],gold);
+ link(T(0,5,0),T(10,36,0),17,skin);
+ let head=T(11-hurt*10,45,0),F=(x,y,z)=>V(head,[x,y,z]);
+ model(face,local(head),[23,29,21],skin);
+ ell(F(-4,15,0),[25,18,22],hair,.055);
+ ell(F(-14,6,0),[14,21,20],hair,.05);
+ for(let s of [-1,1]){
+ ell(F(-6,-1,20*s),[5,8,4],skin);ell(F(-5,0,23*s),[3,5,1.6],dark);
+ ell(F(19,1,9*s),[2.2,1.9,5],white);ell(F(21,1,8*s),[1.6,1.9,2],hair);
+ link(F(22,4,4*s),F(16,7,15*s),2.3,hair);
+ ell(F(15,-6,s*10),[6,6,7],skin)
+ }
+ ell(F(22,-4,0),[5,8,4],skin);
+ ell(F(19,-14,0),[2.5,1.6,8],dark);
+ if(!redCorner){ell(F(9,-21,0),[12,9,14],hair);for(let s of [-1,1])link(F(0,-7,s*17),F(11,-22,s*10),5,hair)}
+ for(let s of [-1,1]){
+ let lead=s===-1,p=(lead?key==='j'||key==='u':key==='k')?hit:0;
+ let shoulder=T(-s*13+p*(lead?2:24),-2,s*(36-15*p));
+ let hand=T((lead?56:33)-high*(lead?23:5),lead?13:24,s*24);
+ hand[1]+=high*19-low*49+breath;hand[0]+=lift*(lead?-28:-86);
+ hand=mix(hand,[Math.min(moves[key]?.[2]-49||140,reach-47),key==='u'?223:300,0],p);
+ if(key==='u')hand[2]-=42*sin(PI*p);
+ let elbow=joint(shoulder,hand,56,[-.4,-1,s*(.32+wind*.65)]);
+ ell(shoulder,[20,20,20],skin,.16);
+ link(shoulder,elbow,17,skin,muscle,12);ell(elbow,[12,12,12],skin);
+ link(elbow,hand,14,skin,muscle,9);
+ link(mix(elbow,hand,.47),mix(elbow,hand,.84),14,ink);
+ link(mix(elbow,hand,.54),mix(elbow,hand,.70),14.6,white);
+ ell(hand,[20,22,19],kit,.47);ell(V(hand,[6,-9,-s*12]),[13,12,10],trim,.28);
+ ell(V(hand,[3,7,s*16]),[9,4,3],white)
+ }
+ }
+
+ let radius=800;
+ return function draw(){
+ let center=mix(world(red),world(blue),.5);center[1]=151+flash*23*sin(time*200);
+ let angle=phase==='ready'&&cameraMode===0?.32+.14*sin(time*.45):[.19,.77,-.67][cameraMode];
+ let right=axis(),back=cross(right,Y);
+ let dir=V(mul(back,cos(angle)),mul(right,sin(angle)));
+ radius+=(Math.max(805,dist(red,blue)*1.12+300)-radius)*.095;
+ let eye=V(center,V(mul(dir,radius),mul(Y,radius*(cameraMode===2?.43:.19))));
+ let z=unit(sub(eye,center)),x=unit(cross(Y,z)),y=cross(z,x);
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform3fv(U.eye,eye);gl.uniform3fv(U.A,world(red));gl.uniform3fv(U.B,world(blue));
+ gl.uniformMatrix3fv(U.cam,false,[x[0],y[0],z[0],x[1],y[1],z[1],x[2],y[2],z[2]]);
+ origin=[0,0,0];forward=X;side=Z;up=Y;
+ for(let i=0;i<4;i++){
+ let n=[X,Z,[-1,0,0],[0,0,-1]][i],r=cross(n,Y);
+ if(dot(eye,n)>533)continue;
+ let P=(u,h)=>V(V(mul(n,535),mul(r,u)),mul(Y,h));
+ for(let j=0;j<4;j++)link(P(-535,68+j*55),P(535,68+j*55),4.4,[0x173b95,white,white,0xcd1a29][j]);
+ for(let u of [-272,272])link(P(u,63),P(u,239),6,ink);
+ for(let s of [-1,1]){
+ let a=P(535*s,0);if(dot(sub(a,center),dir)>110)continue;
+ let col=a[0]<0?0xc01423:0x154ac7;
+ link(a,V(a,[0,270,0]),14,ink);
+
+ link(V(a,[0,46,0]),V(a,[0,255,0]),26,col);
+ for(let h of [82,177,185,193,239])link(V(a,[0,h,0]),V(a,[0,h+4,0]),26.6,white)
+ }}
+ athlete(red,blue);athlete(blue,red);
+ model(mat,[0,0,0],[792,1,792],white,unit([1,0,1]),Y,unit([-1,0,1]),-1);
+ for(let p of particles){model(ball,[p.x-600,p.y,p.z],[1.3,1.3,1.3],white,X,Y,Z)}
+ c.drawImage(bg,0,0);c.drawImage(screen,0,0,1200,675);
+ rect(0,0,1200,159,grad(0,0,0,159,'#020611ed','#02061180','transparent'));
+ rect(0,490,1200,185,grad(0,490,0,675,'transparent','#050913bf'));
+ }
+}
+let cameraMode=0;
+let drawScene;try{drawScene=view3d()}catch(err){console.error(err)}
+$('#camera').onclick=()=>{cameraMode=(cameraMode+1)%3;$('#camera').textContent=['Ringside','Corner','Elevated'][cameraMode]};
+if(!drawScene){arena(true);bg.getContext('2d').drawImage(canvas,0,0);$('#camera').textContent='2D fallback';$('#camera').disabled=true;for(let i of [2,3])document.querySelectorAll('footer button')[i].hidden=true}
+
 function render(){
+ if(drawScene) drawScene();else{
  c.save();if(flash)c.translate(sin(time*190)*flash*44,0);
  c.drawImage(bg,0,0);drawFighter(blue,red);drawFighter(red,blue);
- for(let p of particles)oval(p.x,p.y,1.7,1.7,'#fff9');c.restore();
+ c.restore()}
  for(let f of [red,blue]){
  let left=f===red,x=left?50:1150,d=f.d,col=left?'#ff434c':'#4697ff',align=left?'left':'right';
  label(left?'REYES':'COSTA',x,48,29,'white',align,'italic 900');
@@ -249,7 +502,7 @@ let last=performance.now();
 function frame(now){
  let dt=Math.min(.09,(now-last)/1000);last=now;
  while(dt>0){let step=Math.min(1/120,dt);tick(step);dt-=step}
- document.querySelectorAll('footer button').forEach((b,i)=>b.classList.toggle('held',keys.has('ad sjkuio'[i])));
+ document.querySelectorAll('footer button').forEach((b,i)=>b.classList.toggle('held',keys.has('adqe sjkuio'[i])));
  render();requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame);
